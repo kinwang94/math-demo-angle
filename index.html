@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=worksheet-unified">
-<script src="lessons.js?v=worksheet-unified" defer></script>
-<script src="app.js?v=worksheet-unified" defer></script>
+<link rel="stylesheet" href="styles.css?v=angle-judgment">
+<script src="lessons.js?v=angle-judgment" defer></script>
+<script src="app.js?v=angle-judgment" defer></script>
 </head>
 <body>
 <a class="skip" id="skip" href="#demo">跳到動畫</a>
@@ -42,6 +42,13 @@
 <h2 class="overview-title" id="overview-title" hidden></h2>
 <p class="thought" id="thought"></p>
 <div class="figure"><svg id="figure" viewBox="0 0 640 510" role="img" aria-labelledby="figure-title" aria-describedby="figure-desc"><title id="figure-title">幾何圖形</title><desc id="figure-desc"></desc><g id="shades"></g><g id="axes"></g><g id="rays"></g><g id="arcs"></g><g id="labels"></g></svg></div>
+<div class="angle-check" id="angle-check" role="group" aria-labelledby="overview-title" hidden>
+<div class="angle-check-options">
+<button type="button" id="check-yes" data-judgment="yes" aria-pressed="false">是</button>
+<button type="button" id="check-no" data-judgment="no" aria-pressed="false">否</button>
+</div>
+<p id="check-feedback"></p>
+</div>
 <div class="controls"><button id="reset" aria-label="重新開始">↺</button><button id="prev">上一步</button><button id="play" class="primary" aria-pressed="false">自動播放</button><button id="next">下一步</button></div>
 <div class="scrub"><input id="range" type="range" min="0" value="0" step="1" aria-label="解答步驟"><output class="count" id="count" for="range"></output></div>
 <div id="announce" class="sr-only" role="status" aria-live="polite"></div>

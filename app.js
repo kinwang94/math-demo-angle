@@ -5,7 +5,7 @@ const LESSONS=window.GEOMETRY_LESSONS.filter(p=>p.chapter!=='page1');
 const OVERVIEW_LESSONS=window.GEOMETRY_LESSONS.filter(p=>p.chapter==='page1');
 const CHAPTERS=[['cross','兩直線相交'],['perp','兩直線垂直'],['parallel','平行線的判定']];
 let overview=false,lesson=LESSONS[0],step=0,showSolution=false,timer=null,frames=[],previousStep=-1;
-let linePlayback=null;
+let linePlayback=null,checkAnswer=null;
 const lineTurnDuration=3000,lineParallelHold=1100,lineStartAngle=40;
 const lineCycleDuration=lineTurnDuration+lineParallelHold;
 const last=()=>frames.length-1;
@@ -14,8 +14,7 @@ function svg(tag,attrs,text){const n=document.createElementNS(NS,tag);for(const 
 function xy(center,a,r){const t=a*Math.PI/180;return[center[0]+r*Math.cos(t),center[1]-r*Math.sin(t)];}
 function arcEnd(g,r){return `A ${r} ${r} 0 ${Math.abs(g.b-g.a)>180?1:0} ${g.b>g.a?0:1} ${xy(g.center,g.b,r)}`;}
 function arc(g,r){return `M ${xy(g.center,g.a,r)} ${arcEnd(g,r)}`;}
-function geometry(a){
- const p=lesson.diagram.points;
+function geometry(a,p=lesson.diagram.points){
  if(a.vertex)return{center:p[a.vertex],a:a.a,b:a.b};
  const [u,o,v]=a.ends.split(''),c=p[o];
  const direction=x=>Math.atan2(c[1]-p[x][1],p[x][0]-c[0])*180/Math.PI;
@@ -38,6 +37,7 @@ function lessonFrames(item,opening){
   items.push({kind:'relation',row:i+1});
   if(r.calc)items.push({kind:'calculation',row:i+1});
  });
+ if(item.check)items.push({kind:'check',row:item.rows.length-1});
  if(!item.concept)items.push({kind:'answer',row:item.rows.length-1});
  return items;
 }
@@ -143,9 +143,18 @@ function drawMovingLines(motion,animate){
  };
  linePlayback.start();
 }
-function drawExtendingAngles(motion,animate){
- const {points,labels,angles}=lesson.diagram;
+function drawExtendingAngles(motion,animate,check){
+ let {points,labels}=lesson.diagram;
+ const {angles}=lesson.diagram;
  const center=points.O;
+ if(check){
+  const {ray,direction}=check,expected=points[ray];
+  const length=Math.hypot(expected[0]-center[0],expected[1]-center[1]);
+  const [x,y]=xy(center,direction,length+24);
+  points={...points,[ray]:xy(center,direction,length)};
+  labels={...labels,[ray]:[x,y+7]};
+  if(checkAnswer!==null)$('shades').append(svg('path',{d:`M ${center} L ${expected}`,class:'extension-guide'}));
+ }
  const sharesEdge=motion==='common'||motion==='adjacent';
  const sharesVertex=motion==='vertex'||motion==='vertical';
  const extensions={adjacent:['D'],vertical:['B','D']}[motion]||[];
@@ -159,11 +168,11 @@ function drawExtendingAngles(motion,animate){
   const drawing=animate&&extended;
   rays.append(svg('path',{d:`M ${center} L ${points[endpoint]}`,pathLength:1,
    class:`concept-ray ${color}${drawing?' concept-grow':''}`,'data-concept-ray':endpoint}));
-  const directionLabel=motion==='adjacent'&&['C','D'].includes(endpoint)?' direction-label':'';
+  const directionLabel=motion==='adjacent'&&!check&&['C','D'].includes(endpoint)?' direction-label':'';
   marks.append(svg('text',{x:labels[endpoint][0],y:labels[endpoint][1],
    class:`letter${directionLabel}${drawing?' concept-reveal':''}`},endpoint));
  }
- if(motion==='adjacent'){
+ if(motion==='adjacent'&&!check){
   const directions=svg('g',{class:animate?'concept-reveal':'','aria-hidden':'true'});
   for(const endpoint of ['C','D']){
    const [x,y]=points[endpoint];
@@ -175,13 +184,13 @@ function drawExtendingAngles(motion,animate){
  }
  marks.append(svg('circle',{cx:center[0],cy:center[1],r:sharesVertex?6:4,class:sharesVertex?'concept-intersection':'point'}),
   svg('text',{x:center[0],y:center[1]+26,class:'letter'},'O'));
- if(sharesEdge)marks.append(svg('text',{x:208,y:369,class:'concept-cue'},'公共邊'));
+ if(sharesEdge&&!check)marks.append(svg('text',{x:208,y:369,class:'concept-cue'},'公共邊'));
  if(motion==='vertex')marks.append(svg('text',{x:346,y:285,class:'concept-cue vertex-cue'},'公共頂點'));
  for(const a of angles.filter(a=>a.name==='1'||addedAngles.includes(a.name))){
-  const g=geometry(a),r=82;
+  const g=geometry(a,points),r=82;
   const [x,y]=xy(center,(g.a+g.b)/2,54);
-  const tone=a.name==='2'||a.name==='4'?'amber':'blue';
-  const pairColor=motion==='adjacent'?' adjacent-angle':'';
+  const tone=a.name==='2'||a.name==='4'||check&&a.name==='3'?'amber':'blue';
+  const pairColor=motion==='adjacent'||check?' paired-angle':'';
   const result=svg('g',{class:animate&&a.name!=='1'?'concept-reveal':'','data-concept-angle':a.name});
   marks.append(result);
   result.append(
@@ -197,10 +206,11 @@ function draw(state){
  for(const id of ['shades','rays','arcs'])$(id).replaceChildren();
  const f=frames[step],final=f.kind==='answer',goal=f.kind==='goal',r=lesson.rows[f.row];
  if(lesson.concept){
-  const motion=f.kind==='relation'?r.motion:'original';
+  const check=f.kind==='check'?lesson.check:null;
+  const motion=check?.motion||(f.kind==='relation'?r.motion:'original');
   const animate=Boolean(r.motion&&r.animate!==false&&f.kind==='relation'&&step!==previousStep&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   if(lesson.concept==='lines')drawMovingLines(motion,motion==='rotate'&&animate&&typeof requestAnimationFrame==='function');
-  else drawExtendingAngles(motion,animate);
+  else drawExtendingAngles(motion,animate,check);
   return;
  }
  if(f.kind==='diagram'){drawSymbols(true);return;}
@@ -236,8 +246,23 @@ function keepEquality(s){return s.replace(/=\s*(\d+(?:°(?:\d+′)?)?)/g,'<span 
 function formula(row,calculated){const extra=calculated?row.calc:'',at=row.math.indexOf(' = ');if(at<0||row.reason==='已知'||row.reason==='設數'||row.math.includes('<br>'))return `<div class="formula">${keepEquality(row.math)}${keepEquality(extra)}</div>`;const lhs=row.math.slice(0,at),rhs=row.math.slice(at).trim();return `<div class="formula equation ${plain(lhs).length>7?'long-lhs':''}"><span class="eq-lhs">${lhs}</span><span class="eq-rhs">${keepEquality(rhs)}${keepEquality(extra)}</span></div>`;}
 function render(){
  if(overview&&lesson!==frames[step].lesson){lesson=frames[step].lesson;initDiagram();}
+ if(step!==previousStep)checkAnswer=null;
  const f=frames[step],r=lesson.rows[f.row],state=rowState(),raw=f.kind==='diagram',goal=f.kind==='goal',final=f.kind==='answer';
+ const check=f.kind==='check'?lesson.check:null;
+ $('angle-check').hidden=!check;
+ $('animation-stage').classList.toggle('checking',Boolean(check));
  if(overview){
+  if(check){
+   const feedback=checkAnswer===null?'':check.feedback;
+   $('overview-title').textContent=check.prompt;
+   $('thought').hidden=true;
+   $('check-feedback').textContent=feedback;
+   $('check-yes').setAttribute('aria-pressed',String(checkAnswer==='yes'));
+   $('check-no').setAttribute('aria-pressed',String(checkAnswer==='no'));
+   $('check-no').classList.toggle('correct',checkAnswer!==null);
+   paintFrame(feedback||check.prompt,state,feedback||check.description);
+   return;
+  }
   const caption=f.kind==='intro'?lesson.task:final?plain(lesson.answer):f.kind==='relation'&&r.calc?r.idea:plain(r.math+(f.kind==='calculation'?r.calc:''));
   $('overview-title').textContent=lesson.title;
   const thought=$('thought');
@@ -271,9 +296,9 @@ function render(){
  $('answer').hidden=!showSolution||!final;$('answer').innerHTML=showSolution&&final?`<span>${lesson.answer}</span>`:'';
  paintFrame(spoken,state);
 }
-function paintFrame(spoken,state){
+function paintFrame(spoken,state,description=spoken){
  $('range').max=last();$('range').value=step;$('range').setAttribute('aria-valuetext',spoken);$('count').textContent=`${step} / ${last()}`;$('prev').disabled=step===0;$('next').disabled=step===last();$('reset').disabled=step===0&&timer===null;
- $('announce').textContent=spoken;$('figure-desc').textContent=spoken;draw(state);updatePlay();previousStep=step;
+ $('announce').textContent=spoken;$('figure-desc').textContent=description;draw(state);updatePlay();previousStep=step;
 }
 function go(n){pause();step=Math.max(0,Math.min(last(),n));render();}
 function advance(){
@@ -348,6 +373,12 @@ function select(id,n=0,update=true){
  exercisesButton.onclick=()=>selectOverview(null);
  for(const button of conceptButtons)button.onclick=()=>selectOverview(button.dataset.concept);
  $('skip').onclick=e=>{e.preventDefault();$('demo').focus();};
+ $('angle-check').onclick=e=>{
+  const button=e.target.closest('[data-judgment]');
+  if(!button)return;
+  checkAnswer=button.dataset.judgment;
+  render();
+ };
  $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);$('reset').onclick=()=>go(0);$('range').oninput=e=>go(Number(e.target.value));
  $('play').onclick=()=>{
   if(timer!==null||linePlayback?.playing){pause();if(step===0)$('reset').disabled=true;return;}

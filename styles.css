@@ -53,13 +53,21 @@
 strong.definition-answer{color:var(--blue)}
 .definition-cue{white-space:nowrap}
 .definition-cue.active{color:var(--blue);text-decoration:underline;text-underline-offset:.24em}
+.checking .figure{max-width:580px;margin-inline:auto}
+.angle-check{display:grid;justify-items:center;gap:8px;margin-bottom:14px;text-align:center}
+.angle-check-options{display:flex;gap:8px}
+.angle-check-options button{min-width:84px}
+.angle-check-options button[aria-pressed="true"]{background:var(--blue-soft)}
+.angle-check-options button.correct{background:var(--blue);border-color:var(--blue);color:var(--card)}
+#check-feedback{margin:0;min-height:1.6em;font-size:15px;text-wrap:balance}
+.extension-guide{fill:none;stroke:var(--muted);stroke-width:3;stroke-dasharray:8 7}
 .concept-ray{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}
 .concept-ray.blue{stroke:var(--blue)}
 .concept-ray.amber{stroke:var(--amber)}
 .direction-arrow{stroke-width:4;stroke-linejoin:round}
-.direction-label,.concept-angle-number.adjacent-angle.blue{fill:var(--blue)}
-.concept-ray.adjacent-angle{stroke-width:4.2}
-.concept-angle-number.adjacent-angle.amber,.goal-name.alternate-angle{fill:var(--amber)}
+.direction-label,.concept-angle-number.paired-angle.blue{fill:var(--blue)}
+.concept-ray.paired-angle{stroke-width:4.2}
+.concept-angle-number.paired-angle.amber,.goal-name.alternate-angle{fill:var(--amber)}
 .angle.alternate-angle{stroke:var(--amber)}
 .sector.alternate-angle{fill:var(--amber);opacity:.16}
 .concept-sector{fill:var(--blue);opacity:.14}
