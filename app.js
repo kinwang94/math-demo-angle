@@ -3,9 +3,10 @@
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
 const LESSONS=window.GEOMETRY_LESSONS.filter(p=>p.chapter!=='page1');
 const OVERVIEW_LESSONS=window.GEOMETRY_LESSONS.filter(p=>p.chapter==='page1');
+const judgmentFrames=window.GEOMETRY_JUDGMENTS.map(check=>({kind:'check',check,choice:null}));
 const CHAPTERS=[['cross','兩直線相交'],['perp','兩直線垂直'],['parallel','平行線的判定']];
 let overview=false,lesson=LESSONS[0],step=0,showSolution=false,timer=null,frames=[],previousStep=-1;
-let linePlayback=null,checkAnswer=null;
+let linePlayback=null;
 const lineTurnDuration=3000,lineParallelHold=1100,lineStartAngle=40;
 const lineCycleDuration=lineTurnDuration+lineParallelHold;
 const last=()=>frames.length-1;
@@ -37,7 +38,6 @@ function lessonFrames(item,opening){
   items.push({kind:'relation',row:i+1});
   if(r.calc)items.push({kind:'calculation',row:i+1});
  });
- if(item.check)items.push({kind:'check',row:item.rows.length-1});
  if(!item.concept)items.push({kind:'answer',row:item.rows.length-1});
  return items;
 }
@@ -143,18 +143,43 @@ function drawMovingLines(motion,animate){
  };
  linePlayback.start();
 }
-function drawExtendingAngles(motion,animate,check){
- let {points,labels}=lesson.diagram;
- const {angles}=lesson.diagram;
- const center=points.O;
- if(check){
-  const {ray,direction}=check,expected=points[ray];
-  const length=Math.hypot(expected[0]-center[0],expected[1]-center[1]);
-  const [x,y]=xy(center,direction,length+24);
-  points={...points,[ray]:xy(center,direction,length)};
-  labels={...labels,[ray]:[x,y+7]};
-  if(checkAnswer!==null)$('shades').append(svg('path',{d:`M ${center} L ${expected}`,class:'extension-guide'}));
+function drawConceptAngle(a,points,tone,paired,animate){
+ const g=geometry(a,points),center=g.center,r=82;
+ const [x,y]=xy(center,(g.a+g.b)/2,54);
+ const pairColor=paired?' paired-angle':'';
+ const mark=svg('g',{class:animate?'concept-reveal':'','data-concept-angle':a.name});
+ mark.append(
+  svg('path',{d:`M ${center} L ${xy(center,g.a,r)} ${arcEnd(g,r)} Z`,class:`concept-sector ${tone}`}),
+  svg('path',{d:arc(g,r),class:`concept-ray ${tone}${pairColor}`}),
+  svg('text',{x,y:y+7,class:`concept-angle-number ${tone}${pairColor}`},a.symbol)
+ );
+ $('arcs').append(mark);
+}
+function drawJudgment({check,choice}){
+ const {points,labels,angles}=check.diagram,center=points.O;
+ $('axes').replaceChildren();
+ $('labels').replaceChildren();
+ if(choice){
+  for(const name of check.guides||[]){
+   const [x,y]=points[name];
+   const opposite=[2*center[0]-x,2*center[1]-y];
+   $('shades').append(svg('path',{d:`M ${center} L ${opposite}`,class:'extension-guide'}));
+  }
  }
+ const [blue,amber]=choice?check.highlights:['',''];
+ for(const [name,point] of Object.entries(points)){
+  if(name==='O')continue;
+  const tone=blue.includes(name)?' blue':amber.includes(name)?' amber':'';
+  $('rays').append(svg('path',{d:`M ${center} L ${point}`,class:'concept-ray'+tone,'data-concept-ray':name}));
+  $('arcs').append(svg('text',{x:labels[name][0],y:labels[name][1],class:'letter'},name));
+ }
+ $('arcs').append(svg('circle',{cx:center[0],cy:center[1],r:4,class:'point'}),
+  svg('text',{x:labels.O[0],y:labels.O[1],class:'letter'},'O'));
+ angles.forEach((a,i)=>drawConceptAngle(a,points,i===0?'blue':'amber',true,false));
+}
+function drawExtendingAngles(motion,animate){
+ const {points,labels,angles}=lesson.diagram;
+ const center=points.O;
  const sharesEdge=motion==='common'||motion==='adjacent';
  const sharesVertex=motion==='vertex'||motion==='vertical';
  const extensions={adjacent:['D'],vertical:['B','D']}[motion]||[];
@@ -168,11 +193,11 @@ function drawExtendingAngles(motion,animate,check){
   const drawing=animate&&extended;
   rays.append(svg('path',{d:`M ${center} L ${points[endpoint]}`,pathLength:1,
    class:`concept-ray ${color}${drawing?' concept-grow':''}`,'data-concept-ray':endpoint}));
-  const directionLabel=motion==='adjacent'&&!check&&['C','D'].includes(endpoint)?' direction-label':'';
+  const directionLabel=motion==='adjacent'&&['C','D'].includes(endpoint)?' direction-label':'';
   marks.append(svg('text',{x:labels[endpoint][0],y:labels[endpoint][1],
    class:`letter${directionLabel}${drawing?' concept-reveal':''}`},endpoint));
  }
- if(motion==='adjacent'&&!check){
+ if(motion==='adjacent'){
   const directions=svg('g',{class:animate?'concept-reveal':'','aria-hidden':'true'});
   for(const endpoint of ['C','D']){
    const [x,y]=points[endpoint];
@@ -184,33 +209,25 @@ function drawExtendingAngles(motion,animate,check){
  }
  marks.append(svg('circle',{cx:center[0],cy:center[1],r:sharesVertex?6:4,class:sharesVertex?'concept-intersection':'point'}),
   svg('text',{x:center[0],y:center[1]+26,class:'letter'},'O'));
- if(sharesEdge&&!check)marks.append(svg('text',{x:208,y:369,class:'concept-cue'},'公共邊'));
+ if(sharesEdge)marks.append(svg('text',{x:208,y:369,class:'concept-cue'},'公共邊'));
  if(motion==='vertex')marks.append(svg('text',{x:346,y:285,class:'concept-cue vertex-cue'},'公共頂點'));
  for(const a of angles.filter(a=>a.name==='1'||addedAngles.includes(a.name))){
-  const g=geometry(a,points),r=82;
-  const [x,y]=xy(center,(g.a+g.b)/2,54);
-  const tone=a.name==='2'||a.name==='4'||check&&a.name==='3'?'amber':'blue';
-  const pairColor=motion==='adjacent'||check?' paired-angle':'';
-  const result=svg('g',{class:animate&&a.name!=='1'?'concept-reveal':'','data-concept-angle':a.name});
-  marks.append(result);
-  result.append(
-   svg('path',{d:`M ${center} L ${xy(center,g.a,r)} ${arcEnd(g,r)} Z`,class:`concept-sector ${tone}`}),
-   svg('path',{d:arc(g,r),class:`concept-ray ${tone}${pairColor}`}),
-   svg('text',{x,y:y+7,class:`concept-angle-number ${tone}${pairColor}`},a.symbol)
-  );
+  const tone=a.name==='2'||a.name==='4'?'amber':'blue';
+  drawConceptAngle(a,points,tone,motion==='adjacent',animate&&a.name!=='1');
  }
 }
 function draw(state){
  linePlayback?.stop();
  linePlayback=null;
  for(const id of ['shades','rays','arcs'])$(id).replaceChildren();
- const f=frames[step],final=f.kind==='answer',goal=f.kind==='goal',r=lesson.rows[f.row];
+ const f=frames[step];
+ if(f.kind==='check'){drawJudgment(f);return;}
+ const final=f.kind==='answer',goal=f.kind==='goal',r=lesson.rows[f.row];
  if(lesson.concept){
-  const check=f.kind==='check'?lesson.check:null;
-  const motion=check?.motion||(f.kind==='relation'?r.motion:'original');
+  const motion=f.kind==='relation'?r.motion:'original';
   const animate=Boolean(r.motion&&r.animate!==false&&f.kind==='relation'&&step!==previousStep&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   if(lesson.concept==='lines')drawMovingLines(motion,motion==='rotate'&&animate&&typeof requestAnimationFrame==='function');
-  else drawExtendingAngles(motion,animate,check);
+  else drawExtendingAngles(motion,animate);
   return;
  }
  if(f.kind==='diagram'){drawSymbols(true);return;}
@@ -244,25 +261,32 @@ function pause(){
 }
 function keepEquality(s){return s.replace(/=\s*(\d+(?:°(?:\d+′)?)?)/g,'<span class="numeric-equality">= $1</span>');}
 function formula(row,calculated){const extra=calculated?row.calc:'',at=row.math.indexOf(' = ');if(at<0||row.reason==='已知'||row.reason==='設數'||row.math.includes('<br>'))return `<div class="formula">${keepEquality(row.math)}${keepEquality(extra)}</div>`;const lhs=row.math.slice(0,at),rhs=row.math.slice(at).trim();return `<div class="formula equation ${plain(lhs).length>7?'long-lhs':''}"><span class="eq-lhs">${lhs}</span><span class="eq-rhs">${keepEquality(rhs)}${keepEquality(extra)}</span></div>`;}
+function renderJudgment({check,choice}){
+ const prompt=`∠1 和 ∠2 互為${check.term}嗎？`;
+ const correct=check.answer?'yes':'no';
+ const feedback=choice?`${check.answer?'是':'否'}。${check.reason}`:'';
+ $('overview-title').textContent=prompt;
+ $('figure-title').textContent='判斷題圖形';
+ $('thought').hidden=true;
+ $('check-feedback').textContent=feedback;
+ for(const answer of ['yes','no']){
+  const button=$('check-'+answer);
+  button.setAttribute('aria-pressed',String(choice===answer));
+  button.classList.toggle('correct',Boolean(choice)&&correct===answer);
+ }
+ paintFrame(feedback||prompt,null,check.description);
+}
 function render(){
- if(overview&&lesson!==frames[step].lesson){lesson=frames[step].lesson;initDiagram();}
- if(step!==previousStep)checkAnswer=null;
- const f=frames[step],r=lesson.rows[f.row],state=rowState(),raw=f.kind==='diagram',goal=f.kind==='goal',final=f.kind==='answer';
- const check=f.kind==='check'?lesson.check:null;
- $('angle-check').hidden=!check;
- $('animation-stage').classList.toggle('checking',Boolean(check));
+ const f=frames[step],checking=f.kind==='check';
+ $('angle-check').hidden=!checking;
+ $('play').hidden=checking;
+ $('animation-stage').classList.toggle('checking',checking);
+ $('prev').textContent=checking?'上一題':'上一步';
+ $('next').textContent=checking?'下一題':'下一步';
+ if(checking){renderJudgment(f);return;}
+ if(overview&&lesson!==f.lesson){lesson=f.lesson;initDiagram();}
+ const r=lesson.rows[f.row],state=rowState(),raw=f.kind==='diagram',goal=f.kind==='goal',final=f.kind==='answer';
  if(overview){
-  if(check){
-   const feedback=checkAnswer===null?'':check.feedback;
-   $('overview-title').textContent=check.prompt;
-   $('thought').hidden=true;
-   $('check-feedback').textContent=feedback;
-   $('check-yes').setAttribute('aria-pressed',String(checkAnswer==='yes'));
-   $('check-no').setAttribute('aria-pressed',String(checkAnswer==='no'));
-   $('check-no').classList.toggle('correct',checkAnswer!==null);
-   paintFrame(feedback||check.prompt,state,feedback||check.description);
-   return;
-  }
   const caption=f.kind==='intro'?lesson.task:final?plain(lesson.answer):f.kind==='relation'&&r.calc?r.idea:plain(r.math+(f.kind==='calculation'?r.calc:''));
   $('overview-title').textContent=lesson.title;
   const thought=$('thought');
@@ -297,7 +321,9 @@ function render(){
  paintFrame(spoken,state);
 }
 function paintFrame(spoken,state,description=spoken){
- $('range').max=last();$('range').value=step;$('range').setAttribute('aria-valuetext',spoken);$('count').textContent=`${step} / ${last()}`;$('prev').disabled=step===0;$('next').disabled=step===last();$('reset').disabled=step===0&&timer===null;
+ const checking=frames[step].kind==='check';
+ $('range').max=last();$('range').value=step;$('range').setAttribute('aria-valuetext',checking?`第 ${step+1} 題`:spoken);$('count').textContent=checking?`${step+1} / ${frames.length}`:`${step} / ${last()}`;$('prev').disabled=step===0;$('next').disabled=step===last();
+ $('reset').disabled=step===0&&timer===null&&(!checking||!frames.some(frame=>frame.choice));
  $('announce').textContent=spoken;$('figure-desc').textContent=description;draw(state);updatePlay();previousStep=step;
 }
 function go(n){pause();step=Math.max(0,Math.min(last(),n));render();}
@@ -312,7 +338,7 @@ function navigation(){
  const overviewChoice=`<button class="overview-choice" type="button" data-lesson="page-one"${overview?' aria-current="true"':''}>第一頁動畫</button>`;
  $('questions').innerHTML=overviewChoice+CHAPTERS.map(([id,name])=>{
   const buttons=LESSONS.filter(p=>p.chapter===id).map(p=>
-   `<button type="button" data-lesson="${p.id}"${lesson.id===p.id?' aria-current="true"':''}>第 ${p.number} 題</button>`
+   `<button type="button" data-lesson="${p.id}"${!overview&&lesson.id===p.id?' aria-current="true"':''}>第 ${p.number} 題</button>`
   ).join('');
   return `<section aria-labelledby="chapter-${id}"><h2 id="chapter-${id}">${name}</h2><div class="question-grid">${buttons}</div></section>`;
  }).join('');
@@ -347,40 +373,51 @@ function select(id,n=0,update=true){
  $('problem').setAttribute('aria-label',CHAPTERS.find(c=>c[0]===lesson.chapter)[1]+'第 '+lesson.number+' 題');
  initDiagram();render();if(update)history.replaceState(null,'','#'+lesson.id);
 }
- const conceptsButton=$('overview-concepts'),exercisesButton=$('overview-exercises'),conceptChoices=$('overview-concept-choices');
+ const conceptsButton=$('overview-concepts'),exercisesButton=$('overview-exercises'),judgmentsButton=$('overview-judgments'),conceptChoices=$('overview-concept-choices');
  const conceptButtons=[...conceptChoices.querySelectorAll('button')];
  let selectedConcept=conceptButtons[0].dataset.concept;
- function selectOverview(concept,update=true){
+ function selectOverview(selection,update=true){
   pause();
   setOverviewMode(true);
   showSolution=true;
+  const checking=selection==='judgments',concept=checking||selection==='exercises'?null:selection;
   if(concept)selectedConcept=concept;
-  frames=OVERVIEW_LESSONS.filter(item=>concept?item.id===concept:!item.concept)
+  frames=checking?judgmentFrames:OVERVIEW_LESSONS.filter(item=>concept?item.id===concept:!item.concept)
    .flatMap(item=>lessonFrames(item,['intro']).map(frame=>({...frame,lesson:item})));
-  lesson=frames[0].lesson;
   step=0;
   previousStep=-1;
   conceptChoices.hidden=!concept;
   conceptsButton.setAttribute('aria-pressed',String(Boolean(concept)));
-  exercisesButton.setAttribute('aria-pressed',String(!concept));
+  exercisesButton.setAttribute('aria-pressed',String(selection==='exercises'));
+  judgmentsButton.setAttribute('aria-pressed',String(checking));
   for(const button of conceptButtons)button.setAttribute('aria-pressed',String(button.dataset.concept===concept));
+  if(checking){
+   $('range').setAttribute('aria-label','判斷題題號');
+  }else{
+   lesson=frames[0].lesson;
+   initDiagram();
+  }
   navigation();
-  initDiagram();
   render();
-  if(update&&location.hash!=='#page-one')history.replaceState(null,'','#page-one');
+  const hash=checking?'#page-one/judgments':'#page-one';
+  if(update&&location.hash!==hash)history.replaceState(null,'',hash);
  }
  conceptsButton.onclick=()=>selectOverview(selectedConcept);
- exercisesButton.onclick=()=>selectOverview(null);
+ exercisesButton.onclick=()=>selectOverview('exercises');
+ judgmentsButton.onclick=()=>selectOverview('judgments');
  for(const button of conceptButtons)button.onclick=()=>selectOverview(button.dataset.concept);
  $('skip').onclick=e=>{e.preventDefault();$('demo').focus();};
  $('angle-check').onclick=e=>{
   const button=e.target.closest('[data-judgment]');
-  if(!button)return;
-  checkAnswer=button.dataset.judgment;
+  if(!button||frames[step].kind!=='check')return;
+  frames[step].choice=button.dataset.judgment;
   render();
  };
- $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);$('reset').onclick=()=>go(0);$('range').oninput=e=>go(Number(e.target.value));
+ $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);
+ $('reset').onclick=()=>{if(frames===judgmentFrames)for(const frame of frames)frame.choice=null;go(0);};
+ $('range').oninput=e=>go(Number(e.target.value));
  $('play').onclick=()=>{
+  if(frames===judgmentFrames)return;
   if(timer!==null||linePlayback?.playing){pause();if(step===0)$('reset').disabled=true;return;}
   if(linePlayback){linePlayback.start();updatePlay();return;}
   if(step===last()){step=0;render();}
@@ -393,7 +430,7 @@ function select(id,n=0,update=true){
   if(e.key==='ArrowRight'){e.preventDefault();go(step+1);}
   if(e.key==='ArrowLeft'){e.preventDefault();go(step-1);}
  });
- document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(step===0)$('reset').disabled=true;}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(step===0&&frames!==judgmentFrames)$('reset').disabled=true;}});
  $('show-solution').onchange=e=>{pause();showSolution=e.target.checked;render();};
  $('question-toggle').addEventListener('click',()=>setQuestionMenu($('questions').hidden));
  $('questions').addEventListener('click',e=>{
@@ -416,6 +453,7 @@ function select(id,n=0,update=true){
  $('proof').addEventListener('click',e=>{const row=e.target.closest('[data-to]');if(row)go(Number(row.dataset.to));});$('proof').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const row=e.target.closest('[data-to]');if(row){e.preventDefault();go(Number(row.dataset.to));}}});
  function fromHash(){
   if(location.hash==='#page-one'){selectOverview(selectedConcept,false);return;}
+  if(location.hash==='#page-one/judgments'){selectOverview('judgments',false);return;}
   const match=location.hash.match(/^#((?:cross|perp|parallel)-\d+)(?:\/(\d+))?$/);
   select(match?match[1]:LESSONS[0].id,match?Number(match[2]||0):0,false);
  }

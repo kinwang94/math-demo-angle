@@ -81,6 +81,36 @@ const fill3=radial({M:180,N:0,A:292,B:22},[
  A('4','MOA','112°',121,{symbol:'4',labelR:153,nameR:207})
 ],{center:[320,234],radius:221,known:['AOB','1'],right:['AOB'],symbols:['1','2','3','4'],originLabel:[300,260]});
 
+window.GEOMETRY_JUDGMENTS=[
+ {term:'鄰補角',rays:{A:210,C:150,D:306},angles:['AOC','AOD'],answer:false,
+  description:'兩角共用 OA，OC 和 OD 的較小夾角是 156°。',
+  reason:'OC 和 OD 未成一直線。',highlights:['CD','A'],guides:['C']},
+ {term:'對頂角',rays:{A:204,C:144,B:24,D:324},angles:['AOC','BOD'],answer:true,
+  description:'OA 和 OB 的夾角是 180°，OC 和 OD 的夾角也是 180°。',
+  reason:'OA 與 OB、OC 與 OD 分別互為反方向延長線。',highlights:['CD','AB']},
+ {term:'鄰補角',rays:{A:196,B:270,C:16},angles:['AOB','BOC'],answer:true,originLabel:[301,245],
+  description:'兩角共用 OB，OA 和 OC 的夾角是 180°。',
+  reason:'兩角共用 OB，OA 和 OC 互為反方向延長線。',highlights:['AC','B']},
+ {term:'對頂角',rays:{A:210,B:58,C:150,D:330},angles:['AOC','BOD'],answer:false,
+  description:'OC 和 OD 的夾角是 180°，OA 和 OB 的較小夾角是 152°。',
+  reason:'OC 和 OD 成直線，OA 和 OB 未成一直線。',highlights:['CD','AB'],guides:['A']},
+ {term:'鄰補角',rays:{A:190,C:120,B:22,D:272},angles:['AOC','BOD'],answer:false,originLabel:[296,251],
+  description:'∠1 的兩邊是 OA、OC，角度為 70°。∠2 的兩邊是 OB、OD，角度為 110°。',
+  reason:'兩角加起來是 180°，但沒有公共邊。',highlights:['AC','BD']},
+ {term:'對頂角',rays:{A:110,C:45,B:290,D:225,E:165},angles:['AOC','BOD'],answer:true,originLabel:[343,268],
+  description:'OA 和 OB 的夾角是 180°，OC 和 OD 的夾角也是 180°，圖中另有射線 OE。',
+  reason:'OA 與 OB、OC 與 OD 分別互為反方向延長線。',highlights:['CD','AB']},
+ {term:'鄰補角',rays:{A:100,B:10,C:280,D:220},angles:['AOB','BOC'],answer:true,originLabel:[296,249],
+  description:'兩角共用 OB，OA 和 OC 的夾角是 180°，圖中另有射線 OD。',
+  reason:'兩角共用 OB，OA 和 OC 互為反方向延長線。',highlights:['AC','B']},
+ {term:'對頂角',rays:{A:198,C:148,B:48,D:358},angles:['AOC','BOD'],answer:false,
+  description:'∠1 和 ∠2 都是 50°，OA 和 OB、OC 和 OD 的較小夾角均為 150°。',
+  reason:'兩角都是 50°，但兩對邊均未成直線。',highlights:['CD','AB'],guides:['A','C']}
+].map(({rays,angles,originLabel,...item})=>({
+ ...item,diagram:radial(rays,angles.map((ends,i)=>A(String(i+1),ends,'',82,{symbol:String(i+1)})),
+  {center:[320,253],radius:212,originLabel:originLabel||[320,281]})
+}));
+
 return [
 {id:'cross-1',chapter:'cross',number:1,page:1,statement:'直線 AB 與 CD 相交於 O 點，OA 平分 ∠EOC，∠EOD = 118°。',task:'求 ∠EOA、∠AOC、∠BOC 和 ∠BOD 的度數。',diagram:cross1,goals:['EOA','AOC','BOC','BOD'],rows:[
  K('AB、CD 相交於 O，<br>OA 平分 ∠EOC，∠EOD = 118°。'),
@@ -172,18 +202,14 @@ return [
  R('同一平面上的兩條不同直線只有兩種位置關係：相交有一個交點，平行沒有交點。','相交與平行','比較兩種位置關係。',[],'',[],[],{motion:'compare'})
 ]},
 {id:'page1-2',chapter:'page1',number:2,title:'角與反向延長線',task:'從 ∠1 出發，看看延長角的邊會形成甚麼角。',concept:'angles',
-definition:'有一條公共邊，它們的另一邊互為反方向延長線，這兩個角互為',definitionCue:'反方向延長線',diagram:anglePairs,goals:[],
-check:{motion:'adjacent',ray:'D',direction:306,prompt:'∠1 和 ∠2 互為鄰補角嗎？',
- description:'∠1 和 ∠2 共用 OA。OC、OD 的較小夾角是 156°。',feedback:'否。OC 和 OD 未成一直線。'},rows:[
+definition:'有一條公共邊，它們的另一邊互為反方向延長線，這兩個角互為',definitionCue:'反方向延長線',diagram:anglePairs,goals:[],rows:[
  K('∠1 的頂點是 O，兩邊為 OA 和 OC。'),
  R('保留 OA。它會成為兩個角的公共邊。','公共邊','保留 OA。',[],'',[],[],{motion:'common'}),
  R('∠1 和 ∠2 有公共邊 OA。它們的另一邊 OC、OD 互為反方向延長線。','反向延長','延長 CO。',[],'',[],[],{motion:'adjacent'}),
  R('∠1 和 ∠2 互為鄰補角。','鄰補角','鄰補角。',[],'',[],[],{motion:'adjacent',animate:false,term:'鄰補角'})
 ]},
 {id:'page1-vertical',chapter:'page1',number:3,title:'角與反向延長線',task:'∠1 的頂點是 O，兩邊為 OA 和 OC。',concept:'angles',
-definition:'有一個公共頂點，且兩邊互為反方向延長線，這兩個角互為',diagram:anglePairs,goals:[],
-check:{motion:'vertical',ray:'B',direction:58,prompt:'∠1 和 ∠3 互為對頂角嗎？',
- description:'兩角共用頂點 O。OC、OD 的夾角是 180°，OA、OB 的較小夾角是 152°。',feedback:'否。OC 和 OD 成直線，OA 和 OB 未成一直線。'},rows:[
+definition:'有一個公共頂點，且兩邊互為反方向延長線，這兩個角互為',diagram:anglePairs,goals:[],rows:[
  K('∠1 的頂點是 O，兩邊為 OA 和 OC。'),
  R('兩個角共用頂點 O。','公共頂點','從頂點 O 延長。',[],'',[],[],{motion:'vertex'}),
  R('∠1 和 ∠3 有一個公共頂點 O，而且兩邊各自互為反方向延長線。','反向延長','同時延長兩條邊。',[],'',[],[],{motion:'vertical'}),
